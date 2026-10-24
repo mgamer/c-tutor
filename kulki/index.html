@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kulki</title>
+<style>
+  :root {
+    --bg: #1d2330;
+    --panel: #2a3242;
+    --cell: #3a4458;
+    --cell-hover: #46526a;
+    --text: #e8ecf3;
+    --muted: #9aa5b8;
+    --accent: #ffd166;
+    --size: min(9vmin, 56px);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    user-select: none;
+  }
+  h1 { margin: 0 0 12px; letter-spacing: 2px; }
+  .bar {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+    width: calc(var(--size) * 9 + 8px * 2 + 2px * 8);
+    max-width: 100%;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .stat { background: var(--panel); padding: 8px 14px; border-radius: 8px; min-width: 90px; }
+  .stat small { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; }
+  .stat b { font-size: 22px; }
+  .next { display: flex; gap: 6px; align-items: center; background: var(--panel); padding: 8px 12px; border-radius: 8px; }
+  .next small { color: var(--muted); font-size: 11px; text-transform: uppercase; margin-right: 4px; }
+  .next .ball { width: 22px; height: 22px; position: static; }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(9, var(--size));
+    grid-template-rows: repeat(9, var(--size));
+    gap: 2px;
+    padding: 8px;
+    background: var(--panel);
+    border-radius: 10px;
+    touch-action: manipulation;
+  }
+  .cell {
+    background: var(--cell);
+    border-radius: 4px;
+    position: relative;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cell:hover { background: var(--cell-hover); }
+  .cell.path { background: #55627c; }
+  .ball {
+    width: 76%;
+    height: 76%;
+    border-radius: 50%;
+    box-shadow: inset -4px -5px 8px rgba(0,0,0,.35), 0 2px 3px rgba(0,0,0,.3);
+  }
+  .ball.preview { width: 30%; height: 30%; opacity: .7; }
+  .ball.selected { animation: bounce .5s ease-in-out infinite alternate; }
+  .ball.spawn { animation: pop .25s ease-out; }
+  .ball.vanish { animation: vanish .3s ease-in forwards; }
+  @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-18%); } }
+  @keyframes pop { from { transform: scale(.2); } to { transform: scale(1); } }
+  @keyframes vanish { to { transform: scale(0); opacity: 0; } }
+  .c0 { background: radial-gradient(circle at 32% 30%, #ff9a9a, #e0242b 60%, #8a0f13); }
+  .c1 { background: radial-gradient(circle at 32% 30%, #9dffa8, #25b33a 60%, #0f5c1b); }
+  .c2 { background: radial-gradient(circle at 32% 30%, #a8c8ff, #2a66e0 60%, #102f78); }
+  .c3 { background: radial-gradient(circle at 32% 30%, #fff6a0, #e6c51c 60%, #806a06); }
+  .c4 { background: radial-gradient(circle at 32% 30%, #f0b0ff, #a43ad1 60%, #551a70); }
+  .c5 { background: radial-gradient(circle at 32% 30%, #a8fff6, #1fbfb0 60%, #0b6058); }
+  .c6 { background: radial-gradient(circle at 32% 30%, #ffd0a0, #ee7d1a 60%, #7a3a06); }
+  .controls { margin-top: 14px; display: flex; gap: 10px; }
+  button {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid #4a5570;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 15px;
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) { background: #36405a; }
+  button:disabled { opacity: .4; cursor: default; }
+  #msg { margin-top: 10px; min-height: 22px; color: var(--accent); font-weight: 600; text-align: center; }
+  .help { margin-top: 8px; color: var(--muted); font-size: 13px; max-width: 520px; text-align: center; line-height: 1.4; }
+</style>
+</head>
+<body>
+  <h1>KULKI</h1>
+  <div class="bar">
+    <div class="stat"><small>Wynik</small><b id="score">0</b></div>
+    <div class="next"><small>Następne</small><span id="next"></span></div>
+    <div class="stat"><small>Rekord</small><b id="best">0</b></div>
+  </div>
+  <div id="board"></div>
+  <div id="msg"></div>
+  <div class="controls">
+    <button id="undo" disabled>Cofnij</button>
+    <button id="newgame">Nowa gra</button>
+  </div>
+  <p class="help">
+    Kliknij kulkę, a potem puste pole, aby ją przenieść (musi istnieć wolna droga).
+    Ułóż 5 lub więcej kulek tego samego koloru w linii — poziomo, pionowo lub po skosie — aby je zbić.
+    Po każdym ruchu bez zbicia pojawiają się 3 nowe kulki. Gra kończy się, gdy plansza się zapełni.
+  </p>
+
+<script>
+(() => {
+  const N = 9, COLORS = 7, SPAWN = 3, LINE = 5, START = 5;
+  const STEP_MS = 40;
+  const boardEl = document.getElementById('board');
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const nextEl = document.getElementById('next');
+  const msgEl = document.getElementById('msg');
+  const undoBtn = document.getElementById('undo');
+
+  let grid, next, score, best = 0, selected = null, busy = false, over = false, history = null;
+
+  try { best = +localStorage.getItem('kulki-best') || 0; } catch (e) {}
+
+  const cells = [];
+  for (let i = 0; i < N * N; i++) {
+    const c = document.createElement('div');
+    c.className = 'cell';
+    c.addEventListener('click', () => onClick(i));
+    boardEl.appendChild(c);
+    cells.push(c);
+  }
+
+  const rnd = n => Math.floor(Math.random() * n);
+  const empties = () => grid.reduce((a, v, i) => (v < 0 && a.push(i), a), []);
+  const randomColors = () => Array.from({ length: SPAWN }, () => rnd(COLORS));
+
+  // Each upcoming ball has a color and a target cell (shown as a small dot).
+  function planNext(colors) {
+    const free = empties();
+    next = colors.map(color => {
+      const pos = free.length ? free.splice(rnd(free.length), 1)[0] : -1;
+      return { color, pos };
+    });
+  }
+
+  function newGame() {
+    grid = new Array(N * N).fill(-1);
+    score = 0; selected = null; over = false; history = null;
+    const free = empties();
+    for (let k = 0; k < START; k++) grid[free.splice(rnd(free.length), 1)[0]] = rnd(COLORS);
+    planNext(randomColors());
+    msgEl.textContent = '';
+    render();
+  }
+
+  function render(spawned = [], vanishing = []) {
+    for (let i = 0; i < N * N; i++) {
+      const c = cells[i];
+      c.classList.remove('path');
+      c.innerHTML = '';
+      if (grid[i] >= 0 || vanishing.includes(i)) {
+        const color = grid[i] >= 0 ? grid[i] : vanishing.color[i];
+        const b = document.createElement('div');
+        b.className = 'ball c' + color;
+        if (i === selected) b.classList.add('selected');
+        if (spawned.includes(i)) b.classList.add('spawn');
+        if (vanishing.includes(i)) b.classList.add('vanish');
+        c.appendChild(b);
+      } else {
+        const p = next.find(n => n.pos === i);
+        if (p && !over) {
+          const b = document.createElement('div');
+          b.className = 'ball preview c' + p.color;
+          c.appendChild(b);
+        }
+      }
+    }
+    nextEl.innerHTML = next.map(n => `<span class="ball c${n.color}" style="display:inline-block"></span>`).join(' ');
+    scoreEl.textContent = score;
+    if (score > best) {
+      best = score;
+      try { localStorage.setItem('kulki-best', best); } catch (e) {}
+    }
+    bestEl.textContent = best;
+    undoBtn.disabled = !history || busy;
+  }
+
+  // Breadth-first search for a path through empty cells (4-neighbourhood).
+  function findPath(from, to) {
+    const prev = new Array(N * N).fill(-2);
+    prev[from] = -1;
+    const queue = [from];
+    while (queue.length) {
+      const cur = queue.shift();
+      if (cur === to) break;
+      const r = Math.floor(cur / N), c = cur % N;
+      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nr = r + dr, nc = c + dc;
+        if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
+        const ni = nr * N + nc;
+        if (prev[ni] !== -2 || grid[ni] >= 0) continue;
+        prev[ni] = cur;
+        queue.push(ni);
+      }
+    }
+    if (prev[to] === -2) return null;
+    const path = [];
+    for (let p = to; p !== -1; p = prev[p]) path.unshift(p);
+    return path;
+  }
+
+  // Cells belonging to lines of LINE+ same-coloured balls passing through `positions`.
+  function findLines(positions) {
+    const hit = new Set();
+    for (const pos of positions) {
+      const color = grid[pos];
+      if (color < 0) continue;
+      const r0 = Math.floor(pos / N), c0 = pos % N;
+      for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+        const line = [pos];
+        for (const s of [1, -1]) {
+          let r = r0 + dr * s, c = c0 + dc * s;
+          while (r >= 0 && r < N && c >= 0 && c < N && grid[r * N + c] === color) {
+            line.push(r * N + c);
+            r += dr * s; c += dc * s;
+          }
+        }
+        if (line.length >= LINE) line.forEach(i => hit.add(i));
+      }
+    }
+    return [...hit];
+  }
+
+  const points = n => n * (n - 4) * 2; // 5 → 10, 6 → 24, 7 → 42, ...
+
+  async function removeLines(positions) {
+    const hit = findLines(positions);
+    if (!hit.length) return 0;
+    const vanishing = hit.slice();
+    vanishing.color = {};
+    hit.forEach(i => { vanishing.color[i] = grid[i]; grid[i] = -1; });
+    score += points(hit.length);
+    render([], vanishing);
+    await sleep(300);
+    return hit.length;
+  }
+
+  async function spawn() {
+    const placed = [];
+    for (const n of next) {
+      let pos = n.pos;
+      if (pos < 0 || grid[pos] >= 0) {
+        const free = empties();
+        if (!free.length) break;
+        pos = free[rnd(free.length)];
+      }
+      grid[pos] = n.color;
+      placed.push(pos);
+    }
+    planNext(randomColors());
+    render(placed);
+    await removeLines(placed);
+    if (!empties().length) {
+      over = true;
+      msgEl.textContent = `Koniec gry! Wynik: ${score}`;
+      render();
+    }
+  }
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  async function move(from, to, path) {
+    busy = true;
+    history = { grid: grid.slice(), next: next.map(n => ({ ...n })), score };
+    const color = grid[from];
+    selected = null;
+    // Animate the ball travelling along the path.
+    for (let k = 1; k < path.length; k++) {
+      grid[path[k - 1]] = -1;
+      grid[path[k]] = color;
+      render();
+      path.slice(k + 1).forEach(i => cells[i].classList.add('path'));
+      await sleep(STEP_MS);
+    }
+    if (!(await removeLines([to]))) await spawn();
+    busy = false;
+    render();
+  }
+
+  function onClick(i) {
+    if (busy || over) return;
+    msgEl.textContent = '';
+    if (grid[i] >= 0) {
+      selected = selected === i ? null : i;
+      render();
+      return;
+    }
+    if (selected === null) return;
+    const path = findPath(selected, i);
+    if (!path) {
+      msgEl.textContent = 'Brak drogi!';
+      return;
+    }
+    move(selected, i, path);
+  }
+
+  undoBtn.addEventListener('click', () => {
+    if (!history || busy) return;
+    grid = history.grid; next = history.next; score = history.score;
+    history = null; selected = null; over = false;
+    msgEl.textContent = '';
+    render();
+  });
+
+  document.getElementById('newgame').addEventListener('click', () => { if (!busy) newGame(); });
+
+  newGame();
+})();
+</script>
+</body>
+</html>
