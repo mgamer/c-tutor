@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b3a5b">
+<title>Marathon Route Finder</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1a24);--ink:light-dark(#10202c,#eef3f7);--muted:light-dark(#4d6070,#a9bac7);--line:light-dark(#d8e1e8,#24384a);--route:#ff6a00;--sea:#0b3a5b;--on:#14a34a;--near:#e8a000;--far:#d33a2c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{background:var(--sea);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;line-height:1.1;letter-spacing:-.01em;flex:1}
+header small{display:block;font-weight:400;opacity:.8;font-size:13px}
+#src{font-size:13px;padding:4px 10px;border-radius:999px;background:#ffffff22;white-space:nowrap}
+#src.sketch{background:#ffcc66;color:#3a2500}
+#map{flex:1;min-height:0}
+#panel{border-top:1px solid var(--line);padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:grid;gap:10px;background:var(--bg)}
+.status{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center}
+#dist{font-size:clamp(34px,9vw,48px);font-weight:700;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+#state{font-weight:600;font-size:17px}
+#detail{color:var(--muted);font-size:14px;grid-column:1/-1}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;background:var(--muted);vertical-align:middle}
+.on .dot{background:var(--on)}.near .dot{background:var(--near)}.far .dot{background:var(--far)}
+.on #dist{color:var(--on)}.near #dist{color:var(--near)}.far #dist{color:var(--far)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button,.file{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:light-dark(#f3f6f8,#16283a);color:var(--ink);cursor:pointer}
+button.primary{background:var(--route);border-color:var(--route);color:#fff;font-weight:600}
+button[aria-pressed=true]{outline:2px solid var(--route)}
+button:active{transform:translateY(1px)}
+.file input{display:none}
+#note{font-size:13px;color:var(--muted);margin:0}
+#warn{font-size:14px;margin:0;padding:8px 10px;border-radius:8px;background:light-dark(#fff3d6,#3a2c08)}
+.km{background:#fff;color:#c24d00;border:2px solid var(--route);border-radius:999px;font:700 11px/1 system-ui,sans-serif;padding:3px 5px;white-space:nowrap;text-align:center}
+.me{width:20px;height:20px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px #1a73e855}
+body.drag #map{outline:4px dashed var(--route);outline-offset:-8px}
+@media(min-width:900px){#panel{grid-template-columns:1fr auto;align-items:center}#warn,#note{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Valencia Marathon 2026<small>Sunday 6 December · am I near the course?</small></h1>
+  <span id="src">Built-in sketch</span>
+</header>
+<div id="map" role="application" aria-label="Map with marathon course and your location"></div>
+<section id="panel">
+  <div class="status" id="status">
+    <div id="dist">–</div>
+    <div id="state"><span class="dot"></span><span id="stateText">Waiting for your location…</span></div>
+    <div id="detail">Allow location access when your browser asks.</div>
+  </div>
+  <div class="btns">
+    <button class="primary" id="follow" aria-pressed="true">Follow me</button>
+    <button id="fit">Whole course</button>
+    <label class="file">Load GPX / KML / GeoJSON<input type="file" id="file" accept=".gpx,.kml,.geojson,.json,application/gpx+xml,application/vnd.google-earth.kml+xml,application/geo+json"></label>
+    <button id="reset" hidden>Use built-in sketch</button>
+  </div>
+  <p id="warn">The built-in route is a rough sketch through the main areas, not the official course. Load the official GPX for accurate distances (download it on your phone, then tap “Load GPX”).</p>
+  <p id="note">Tip: without GPS, tap the map to try a test position. Map © OpenStreetMap contributors.</p>
+</section>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+{
+// Rough sketch through key areas (City of Arts, Natzaret, Marina, Cabanyal, Tarongers,
+// Benimaclet, Campanar, Pius XII, Tres Forques, Russafa, Old Town, Alameda). NOT the official course.
+const SKETCH=[[39.4548,-0.3465],[39.4535,-0.3420],[39.4500,-0.3370],[39.4480,-0.3330],[39.4495,-0.3290],[39.4540,-0.3290],[39.4590,-0.3290],[39.4630,-0.3300],[39.4680,-0.3290],[39.4740,-0.3270],[39.4790,-0.3260],[39.4790,-0.3350],[39.4795,-0.3450],[39.4800,-0.3550],[39.4840,-0.3590],[39.4870,-0.3610],[39.4820,-0.3660],[39.4790,-0.3700],[39.4830,-0.3740],[39.4910,-0.3760],[39.4890,-0.3850],[39.4870,-0.3940],[39.4790,-0.3980],[39.4720,-0.4000],[39.4660,-0.4020],[39.4630,-0.3990],[39.4620,-0.3880],[39.4590,-0.3830],[39.4540,-0.3820],[39.4520,-0.3760],[39.4570,-0.3700],[39.4620,-0.3720],[39.4690,-0.3700],[39.4705,-0.3740],[39.4697,-0.3763],[39.4745,-0.3757],[39.4740,-0.3720],[39.4710,-0.3680],[39.4690,-0.3630],[39.4655,-0.3580],[39.4620,-0.3540],[39.4570,-0.3505]];
+const KEY='vlc-marathon-route';
+const $=id=>document.getElementById(id);
+const store={get(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}},set(v){try{v?localStorage.setItem(KEY,JSON.stringify(v)):localStorage.removeItem(KEY)}catch(e){}}};
+
+const map=L.map('map',{zoomControl:true}).setView([39.4699,-0.3763],13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+
+const R=6371008.8,rad=Math.PI/180;
+const hav=(a,b)=>{const dl=(b[0]-a[0])*rad,dn=(b[1]-a[1])*rad,x=Math.sin(dl/2)**2+Math.cos(a[0]*rad)*Math.cos(b[0]*rad)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+
+let route=null; // {name, pts:[[lat,lon]], cum:[m], official:bool}
+let layer=L.layerGroup().addTo(map);
+let me=null,acc=null,link=null,pos=null,follow=true,firstFix=true;
+
+function setRoute(pts,name,official){
+  const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+hav(pts[i-1],pts[i]));
+  route={pts,cum,name,official};
+  layer.clearLayers();
+  L.polyline(pts,{color:'#ffffff',weight:9,opacity:.9}).addTo(layer);
+  L.polyline(pts,{color:'#ff6a00',weight:5}).addTo(layer);
+  const total=cum[cum.length-1];
+  // km markers every km, at true distance along this line
+  for(let k=1000;k<total;k+=1000){
+    const p=along(k),big=(k/1000)%5===0;
+    L.marker(p,{interactive:false,icon:L.divIcon({className:'',html:`<div class="km" style="${big?'':'font-size:9px;padding:2px 4px;opacity:.85'}">${k/1000}</div>`,iconSize:null})}).addTo(layer);
+  }
+  L.circleMarker(pts[0],{radius:9,color:'#fff',weight:3,fillColor:'#14a34a',fillOpacity:1}).bindTooltip('Start').addTo(layer);
+  L.circleMarker(pts[pts.length-1],{radius:9,color:'#fff',weight:3,fillColor:'#111',fillOpacity:1}).bindTooltip('Finish').addTo(layer);
+  const src=$('src');
+  src.textContent=official?`${name} · ${(total/1000).toFixed(1)} km`:`Built-in sketch · ${(total/1000).toFixed(1)} km`;
+  src.className=official?'':'sketch';
+  $('warn').hidden=official;$('reset').hidden=!official;
+  if(!pos)map.fitBounds(L.latLngBounds(pts),{padding:[20,20],animate:false});
+  update();
+}
+function along(d){
+  const {pts,cum}=route;let i=1;while(i<cum.length-1&&cum[i]<d)i++;
+  const t=(d-cum[i-1])/((cum[i]-cum[i-1])||1);
+  return [pts[i-1][0]+t*(pts[i][0]-pts[i-1][0]),pts[i-1][1]+t*(pts[i][1]-pts[i-1][1])];
+}
+// nearest point on the polyline using a local equirectangular projection (metres)
+function nearest(p){
+  const kx=Math.cos(p[0]*rad)*R*rad,ky=R*rad;let best=null;
+  const {pts,cum}=route;
+  for(let i=1;i<pts.length;i++){
+    const ax=(pts[i-1][1]-p[1])*kx,ay=(pts[i-1][0]-p[0])*ky,bx=(pts[i][1]-p[1])*kx,by=(pts[i][0]-p[0])*ky;
+    const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;
+    let t=l2?-(ax*dx+ay*dy)/l2:0;t=Math.max(0,Math.min(1,t));
+    const x=ax+t*dx,y=ay+t*dy,d=Math.hypot(x,y);
+    if(!best||d<best.d)best={d,km:(cum[i-1]+t*(cum[i]-cum[i-1]))/1000,pt:[p[0]+y/ky,p[1]+x/kx],x,y};
+  }
+  return best;
+}
+const compass=(x,y)=>['N','NE','E','SE','S','SW','W','NW'][Math.round(((Math.atan2(x,y)/rad+360)%360)/45)%8];
+const fmt=m=>m<1000?`${Math.round(m)} m`:`${(m/1000).toFixed(m<10000?2:1)} km`;
+
+function update(){
+  if(!pos||!route)return;
+  const n=nearest(pos.ll),a=pos.acc||0,st=$('status');
+  $('dist').textContent=fmt(n.d);
+  let cls,txt;
+  if(n.d<=Math.max(30,a)){cls='on';txt='You’re on the course'}
+  else if(n.d<=300){cls='near';txt='Close to the course'}
+  else{cls='far';txt='Away from the course'}
+  st.className='status '+cls;$('stateText').textContent=txt;
+  const walk=Math.max(1,Math.round(n.d/80));
+  $('detail').textContent=(cls==='on'?`Around km ${n.km.toFixed(1)} of the course.`:`Nearest point: km ${n.km.toFixed(1)}, head ${compass(n.x,n.y)} (≈${walk} min walk, straight line).`)+(pos.test?' Test position.':` GPS ±${Math.round(a)} m.`)+(route.official?'':' Sketch route: distances are rough.');
+  if(link)link.setLatLngs([pos.ll,n.pt]);else link=L.polyline([pos.ll,n.pt],{color:'#1a73e8',weight:3,dashArray:'6 8'}).addTo(map);
+}
+function setPos(ll,accuracy,test){
+  pos={ll,acc:accuracy,test};
+  if(!me){me=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[20,20],iconAnchor:[10,10]}),zIndexOffset:1000}).addTo(map);acc=L.circle(ll,{radius:accuracy||1,color:'#1a73e8',weight:1,fillOpacity:.1,interactive:false}).addTo(map)}
+  else{me.setLatLng(ll);acc.setLatLng(ll).setRadius(accuracy||1)}
+  update();
+  if(follow){
+    if(firstFix){const n=nearest(ll);map.fitBounds(L.latLngBounds([ll,n.pt]).pad(.4),{maxZoom:17,animate:false});firstFix=false}
+    else map.panTo(ll,{animate:true});
+  }
+}
+
+// initial route (before GPS so the first fix has a course to measure against)
+const saved=store.get();
+if(saved&&saved.pts&&saved.pts.length>1)setRoute(saved.pts,saved.name||'Loaded route',true);else setRoute(SKETCH,'Sketch',false);
+
+// GPS
+if('geolocation' in navigator){
+  navigator.geolocation.watchPosition(
+    p=>setPos([p.coords.latitude,p.coords.longitude],p.coords.accuracy,false),
+    e=>{if(pos&&!pos.test)return;$('stateText').textContent=e.code===1?'Location access was denied':'Location unavailable';$('detail').textContent=(e.code===1?'Enable location for this site in your browser settings. ':'')+(location.protocol==='https:'||location.hostname==='localhost'?'':'Location needs the page to be served over https. ')+'Tap the map to try a test position.'},
+    {enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+}else{$('stateText').textContent='This browser has no geolocation';$('detail').textContent='Tap the map to try a test position.'}
+map.on('click',e=>{if(pos&&!pos.test)return;firstFix=false;setPos([e.latlng.lat,e.latlng.lng],0,true)});
+
+// controls
+const followBtn=$('follow');
+followBtn.onclick=()=>{follow=!follow;followBtn.setAttribute('aria-pressed',follow);followBtn.textContent=follow?'Follow me':'Follow off';if(follow&&pos)map.setView(pos.ll,Math.max(map.getZoom(),16))};
+map.on('dragstart',()=>{if(follow){follow=false;followBtn.setAttribute('aria-pressed',false);followBtn.textContent='Follow off'}});
+$('fit').onclick=()=>map.fitBounds(L.latLngBounds(route.pts),{padding:[20,20]});
+$('reset').onclick=()=>{store.set(null);setRoute(SKETCH,'Sketch',false)};
+
+// file import: GPX (trk/rte), KML (LineString), GeoJSON (LineString/MultiLineString)
+function parse(text,fname){
+  const t=text.trim();
+  if(t.startsWith('{')){
+    const g=JSON.parse(t),out=[];
+    const walk=o=>{if(!o)return;if(o.type==='FeatureCollection')o.features.forEach(walk);else if(o.type==='Feature')walk(o.geometry);else if(o.type==='LineString')out.push(...o.coordinates);else if(o.type==='MultiLineString')o.coordinates.forEach(c=>out.push(...c));else if(o.type==='GeometryCollection')o.geometries.forEach(walk)};
+    walk(g);return out.map(c=>[+c[1],+c[0]]);
+  }
+  const doc=new DOMParser().parseFromString(t,'application/xml');
+  if(doc.getElementsByTagName('parsererror').length)throw new Error('Not valid XML');
+  let nodes=[...doc.getElementsByTagName('trkpt')];
+  if(!nodes.length)nodes=[...doc.getElementsByTagName('rtept')];
+  if(nodes.length)return nodes.map(n=>[+n.getAttribute('lat'),+n.getAttribute('lon')]);
+  const out=[];
+  [...doc.getElementsByTagName('coordinates')].forEach(c=>c.textContent.trim().split(/\s+/).forEach(s=>{const [lon,lat]=s.split(',').map(Number);out.push([lat,lon])}));
+  return out;
+}
+function load(file){
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const pts=parse(String(r.result),file.name).filter(p=>isFinite(p[0])&&isFinite(p[1]));
+      if(pts.length<2)throw new Error('No track found in this file');
+      // thin very dense tracks to keep it fast on phones
+      const thin=pts.length>6000?pts.filter((_,i)=>i%Math.ceil(pts.length/6000)===0||i===pts.length-1):pts;
+      const name=file.name.replace(/\.[^.]+$/,'').slice(0,40);
+      store.set({name,pts:thin});setRoute(thin,name,true);
+      map.fitBounds(L.latLngBounds(thin),{padding:[20,20]});
+    }catch(e){$('stateText').textContent='Could not read that file';$('detail').textContent=e.message+'. Use a .gpx, .kml or .geojson file with a track.'}
+  };
+  r.readAsText(file);
+}
+$('file').onchange=e=>{const f=e.target.files[0];if(f)load(f);e.target.value=''};
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
+addEventListener('dragleave',()=>document.body.classList.remove('drag'));
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag');const f=e.dataTransfer.files[0];if(f)load(f)});
+
+}
+</script>
+</body>
+</html>
