@@ -86,15 +86,30 @@ const KEY='vlc-marathon-route';
 const $=id=>document.getElementById(id);
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}},set(v){try{v?localStorage.setItem(KEY,JSON.stringify(v)):localStorage.removeItem(KEY)}catch(e){}}};
 
-// two-finger rotate (leaflet-rotate plugin); our own compass resets to north
-const map=L.map('map',{zoomControl:true,rotate:true,touchRotate:true,rotateControl:false,bearing:0}).setView([39.4699,-0.3763],13);
+// leaflet-rotate draws the rotated map; the two-finger twist gesture is our own (below)
+const map=L.map('map',{zoomControl:true,rotate:true,touchRotate:false,rotateControl:false,bearing:0}).setView([39.4699,-0.3763],13);
 const North=L.Control.extend({options:{position:'topright'},onAdd(){
   const b=L.DomUtil.create('button','north');b.type='button';b.title='Reset to north';b.setAttribute('aria-label','Reset map to north');
   b.innerHTML='<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 2l5 10h-10z" fill="#d33a2c"/><path d="M12 22l5-10h-10z" fill="#9aa7b2"/></svg>';
   L.DomEvent.disableClickPropagation(b);b.onclick=()=>map.setBearing(0);this._b=b;return b}});
 const north=new North().addTo(map);
-const syncNorth=()=>{const g=map.getBearing?map.getBearing():0,b=north._b;b.hidden=Math.abs(((g%360)+360)%360)<0.5;b.firstChild.style.transform=`rotate(${-g}deg)`};
+const syncNorth=()=>{const g=map.getBearing?map.getBearing():0,b=north._b;b.hidden=Math.abs(((g%360)+360)%360)<0.5;b.firstChild.style.transform=`rotate(${g}deg)`};
 map.on('rotate',syncNorth);syncNorth();
+// Two-finger twist to rotate, like Google Maps: atan2 angle between the fingers (no 180° jumps),
+// starts after a small twist so a plain pinch-zoom doesn't rotate by accident.
+{
+  const el=map.getContainer(),ang=t=>Math.atan2(t[1].clientY-t[0].clientY,t[1].clientX-t[0].clientX)*180/Math.PI;
+  const wrap=d=>((d%360)+540)%360-180;let g=null;
+  el.addEventListener('touchstart',e=>{g=e.touches.length===2?{a:ang(e.touches),b:map.getBearing(),on:false}:null},{passive:true});
+  el.addEventListener('touchmove',e=>{
+    if(!g||e.touches.length!==2)return;
+    const now=ang(e.touches),d=wrap(now-g.a);
+    if(!g.on){if(Math.abs(d)<10)return;g.on=true;g.a=now;g.b=map.getBearing();return}
+    map.setBearing(g.b+d);
+  },{passive:true});
+  el.addEventListener('touchend',e=>{if(e.touches.length<2)g=null},{passive:true});
+  el.addEventListener('touchcancel',()=>{g=null},{passive:true});
+}
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
 
 const R=6371008.8,rad=Math.PI/180;
