@@ -28,6 +28,24 @@ body.full .leaflet-top{top:env(safe-area-inset-top,0px)}
 .north{width:44px;height:44px;border-radius:50%;border:0;background:var(--bg);box-shadow:0 1px 6px #0005;display:grid;place-items:center;padding:0;cursor:pointer}
 .north svg{transition:transform .1s}
 .north[hidden]{display:none}
+.drinkbtn{width:44px;height:44px;border-radius:50%;border:0;background:var(--bg);box-shadow:0 1px 6px #0005;display:grid;place-items:center;padding:0;cursor:pointer;margin-top:10px}
+.drinkbtn[hidden]{display:none}
+dialog#drinks{border:0;padding:0;margin:auto auto 0;width:100%;max-width:520px;max-height:85vh;border-radius:18px 18px 0 0;background:var(--bg);color:var(--ink);box-shadow:0 -4px 24px #0004}
+dialog#drinks::backdrop{background:#0006}
+@media(min-width:600px){dialog#drinks{margin:auto;border-radius:18px}}
+.dh{display:flex;align-items:center;gap:12px;padding:16px 16px 8px}
+.dh h2{margin:0;font-size:20px;letter-spacing:-.01em;flex:1}
+.dh button{min-height:44px;min-width:44px;font-size:22px;line-height:1;padding:0;border-radius:50%}
+.dsub{margin:0 16px 8px;color:var(--muted);font-size:14px}
+#dlist{list-style:none;margin:0;padding:0 8px calc(12px + env(safe-area-inset-bottom,0px));overflow-y:auto;max-height:calc(85vh - 110px)}
+#dlist button{width:100%;display:grid;grid-template-columns:4.2em 1fr auto;align-items:center;gap:12px;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:none;min-height:56px;padding:8px}
+#dlist li:first-child button{border-top:0}
+#dlist .k{font-weight:700;font-size:18px;font-variant-numeric:tabular-nums;color:#1a73e8;white-space:nowrap}
+#dlist .w{font-size:13px;color:var(--muted)}
+#dlist .d{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+#dlist .d small{display:block;color:var(--muted);font-size:13px}
+#dlist .near{background:light-dark(#e8f0fe,#13283f);border-radius:10px}
+#dlist .tag{display:inline-block;font-size:12px;font-weight:600;color:#fff;background:#1a73e8;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:1px}
 #panel{border-top:1px solid var(--line);padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:grid;gap:10px;background:var(--bg)}
 .status{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center}
 #dist{font-size:clamp(34px,9vw,48px);font-weight:700;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -71,12 +89,19 @@ body.drag #map{outline:4px dashed var(--route);outline-offset:-8px}
     <button class="primary" id="follow" aria-pressed="true">Follow me</button>
     <button id="fit">Whole course</button>
     <button id="hide">Full-screen map ▼</button>
+    <button id="drinksBtn">Drink stations</button>
     <label class="file">Load GPX / KML / GeoJSON<input type="file" id="file" accept=".gpx,.kml,.geojson,.json,application/gpx+xml,application/vnd.google-earth.kml+xml,application/geo+json"></label>
     <button id="reset" hidden>Use official course</button>
   </div>
   <p id="warn" hidden>You’re using your own route file. Tap “Use official course” to switch back.</p>
   <p id="note"><span class="legend"><i style="background:#1a73e8"></i>Drink station</span><span class="legend"><i style="background:#8e3bd1"></i>Crossing point</span><br>Course, km markers, drink stations and crossing points from the organiser’s official 42K Valencia 2026 map (valenciaciudaddelrunning.com). Without GPS, tap the map to try a test position. Map © OpenStreetMap contributors.</p>
 </section>
+
+<dialog id="drinks" aria-labelledby="dtitle">
+  <div class="dh"><h2 id="dtitle">Drink stations</h2><button type="button" id="dclose" aria-label="Close">×</button></div>
+  <p class="dsub" id="dsub">Water at every station, toilets at each one too. Tap a station to show it on the map.</p>
+  <ul id="dlist"></ul>
+</dialog>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate.js" crossorigin=""></script>
@@ -96,6 +121,11 @@ const North=L.Control.extend({options:{position:'topright'},onAdd(){
   b.innerHTML='<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 2l5 10h-10z" fill="#d33a2c"/><path d="M12 22l5-10h-10z" fill="#9aa7b2"/></svg>';
   L.DomEvent.disableClickPropagation(b);b.onclick=()=>map.setBearing(0);this._b=b;return b}});
 const north=new North().addTo(map);
+const DROP='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.5C9 7 6 10.4 6 14a6 6 0 0 0 12 0c0-3.6-3-7-6-11.5z" fill="#1a73e8"/><path d="M9.2 14.6a3 3 0 0 0 2.6 2.9" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
+const DrinkCtl=L.Control.extend({options:{position:'topright'},onAdd(){
+  const b=L.DomUtil.create('button','drinkbtn');b.type='button';b.title='Drink stations';b.setAttribute('aria-label','Drink stations');b.innerHTML=DROP;
+  L.DomEvent.disableClickPropagation(b);b.onclick=()=>openDrinks();this._b=b;return b}});
+const drinkCtl=new DrinkCtl().addTo(map);
 const syncNorth=()=>{const g=map.getBearing?map.getBearing():0,b=north._b;b.hidden=Math.abs(((g%360)+360)%360)<0.5;b.firstChild.style.transform=`rotate(${g}deg)`};
 map.on('rotate',syncNorth);syncNorth();
 // Two-finger twist to rotate, like Google Maps: atan2 angle between the fingers (no 180° jumps),
@@ -123,7 +153,7 @@ const hav=(a,b)=>{const dl=(b[0]-a[0])*rad,dn=(b[1]-a[1])*rad,x=Math.sin(dl/2)**
 
 let route=null; // {name, pts:[[lat,lon]], cum:[m], official:bool}
 let layer=L.layerGroup().addTo(map);
-let me=null,acc=null,link=null,pos=null,follow=true,firstFix=true;
+let me=null,acc=null,link=null,pos=null,follow=true,firstFix=true,drinkMarkers=[];
 
 // kind: 'official' (built-in, with its own markers) or 'file' (a route the viewer loaded)
 function setRoute(pts,name,kind){
@@ -142,7 +172,7 @@ function setRoute(pts,name,kind){
     L.marker(p,{interactive:false,icon:L.divIcon({className:'',html:`<div class="km" style="${big?'':'font-size:9px;padding:2px 4px;opacity:.85'}">${k}</div>`,iconSize:null})}).addTo(layer);
   }
   if(official){
-    for(const [la,lo,n] of OFFICIAL.drinks)L.circleMarker([la,lo],{radius:6,color:'#fff',weight:2,fillColor:'#1a73e8',fillOpacity:1}).bindTooltip(n).addTo(layer);
+    drinkMarkers=OFFICIAL.drinks.map(([la,lo,n])=>L.circleMarker([la,lo],{radius:6,color:'#fff',weight:2,fillColor:'#1a73e8',fillOpacity:1}).bindTooltip(n).addTo(layer));
     for(const [la,lo,n,info] of OFFICIAL.cross)L.circleMarker([la,lo],{radius:7,color:'#fff',weight:2,fillColor:'#8e3bd1',fillOpacity:1}).bindTooltip(`${n} · ${info}`).addTo(layer);
   }
   L.circleMarker(pts[0],{radius:9,color:'#fff',weight:3,fillColor:'#14a34a',fillOpacity:1}).bindTooltip('Start').addTo(layer);
@@ -151,6 +181,7 @@ function setRoute(pts,name,kind){
   src.textContent=official?'Official course · 42.2 km':`${name} · ${(total/1000).toFixed(1)} km`;
   src.className=official?'':'custom';
   $('warn').hidden=official;$('reset').hidden=official;
+  drinkCtl._b.hidden=!official;$('drinksBtn').hidden=!official;
   if(!pos)map.fitBounds(L.latLngBounds(pts),{padding:[20,20],animate:false});
   update();
 }
@@ -175,6 +206,27 @@ function nearest(p){
 const dxy=(a,b)=>[(b[1]-a[1])*Math.cos(a[0]*rad)*R*rad,(b[0]-a[0])*R*rad];
 const compass=(x,y)=>['N','NE','E','SE','S','SW','W','NW'][Math.round(((Math.atan2(x,y)/rad+360)%360)/45)%8];
 const fmt=m=>m<1000?`${Math.round(m)} m`:`${(m/1000).toFixed(m<10000?2:1)} km`;
+
+// Drink-station list: sorted by course km, with straight-line distance/direction from you and the nearest highlighted
+const dlg=$('drinks');
+function renderDrinks(){
+  const rows=OFFICIAL.drinks.map(([la,lo,n],i)=>({i,ll:[la,lo],km:parseFloat((n.match(/km\s*([\d.]+)/i)||[])[1]),d:pos?hav(pos.ll,[la,lo]):null})).sort((a,b)=>a.km-b.km);
+  let near=-1;if(pos)near=rows.reduce((b,r)=>r.d<b.d?r:b).i;
+  $('dlist').innerHTML=rows.map(r=>{
+    const dist=r.d==null?'':`${fmt(r.d)}<small>${compass(...dxy(pos.ll,r.ll))} · ≈${Math.max(1,Math.round(r.d/80))} min</small>`;
+    return `<li><button type="button" data-i="${r.i}" class="${r.i===near?'near':''}"><span class="k">km ${r.km}</span><span>Drink station${r.i===near?'<span class="tag">Nearest</span>':''}<br><span class="w">Water · toilets</span></span><span class="d">${dist}</span></button></li>`}).join('');
+  $('dsub').textContent=pos?'Water and toilets at every station. Distances are straight-line from you. Tap one to show it on the map.':'Water and toilets at every station. Turn on location to see distances. Tap one to show it on the map.';
+}
+function openDrinks(){renderDrinks();try{dlg.showModal()}catch(e){dlg.setAttribute('open','')}}
+$('drinksBtn').onclick=openDrinks;
+$('dclose').onclick=()=>dlg.close();
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+$('dlist').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-i]');if(!b)return;
+  const i=+b.dataset.i,m=drinkMarkers[i];dlg.close();
+  follow=false;followBtn.setAttribute('aria-pressed',false);followBtn.textContent='Follow off';
+  map.setView(OFFICIAL.drinks[i].slice(0,2),17);if(m)m.openTooltip();
+});
 
 function update(){
   if(!pos||!route)return;
