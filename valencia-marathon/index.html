@@ -25,6 +25,8 @@ header small{display:block;font-weight:400;opacity:.8;font-size:13px}
 body.full header,body.full #panel{display:none}
 body:not(.full) #mini{display:none}
 body.full .leaflet-top{top:env(safe-area-inset-top,0px)}
+.north{width:44px;height:44px;border-radius:50%;border:0;background:var(--bg);box-shadow:0 1px 6px #0005;display:grid;place-items:center;padding:0;cursor:pointer}
+.north svg{transition:transform .1s}
 #panel{border-top:1px solid var(--line);padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:grid;gap:10px;background:var(--bg)}
 .status{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center}
 #dist{font-size:clamp(34px,9vw,48px);font-weight:700;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -74,6 +76,7 @@ body.drag #map{outline:4px dashed var(--route);outline-offset:-8px}
 </section>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate.js" crossorigin=""></script>
 <script>
 {
 // Rough sketch through key areas (City of Arts, Natzaret, Marina, Cabanyal, Tarongers,
@@ -83,7 +86,15 @@ const KEY='vlc-marathon-route';
 const $=id=>document.getElementById(id);
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}},set(v){try{v?localStorage.setItem(KEY,JSON.stringify(v)):localStorage.removeItem(KEY)}catch(e){}}};
 
-const map=L.map('map',{zoomControl:true}).setView([39.4699,-0.3763],13);
+// two-finger rotate (leaflet-rotate plugin); our own compass resets to north
+const map=L.map('map',{zoomControl:true,rotate:true,touchRotate:true,rotateControl:false,bearing:0}).setView([39.4699,-0.3763],13);
+const North=L.Control.extend({options:{position:'topright'},onAdd(){
+  const b=L.DomUtil.create('button','north');b.type='button';b.title='Reset to north';b.setAttribute('aria-label','Reset map to north');
+  b.innerHTML='<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 2l5 10h-10z" fill="#d33a2c"/><path d="M12 22l5-10h-10z" fill="#9aa7b2"/></svg>';
+  L.DomEvent.disableClickPropagation(b);b.onclick=()=>map.setBearing(0);this._b=b;return b}});
+const north=new North().addTo(map);
+const syncNorth=()=>{const g=map.getBearing?map.getBearing():0,b=north._b;b.hidden=Math.abs(((g%360)+360)%360)<0.5;b.firstChild.style.transform=`rotate(${-g}deg)`};
+map.on('rotate',syncNorth);syncNorth();
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
 
 const R=6371008.8,rad=Math.PI/180;
@@ -167,17 +178,18 @@ if(saved&&saved.pts&&saved.pts.length>1)setRoute(saved.pts,saved.name||'Loaded r
 if('geolocation' in navigator){
   navigator.geolocation.watchPosition(
     p=>setPos([p.coords.latitude,p.coords.longitude],p.coords.accuracy,false),
-    e=>{if(pos&&!pos.test)return;$('stateText').textContent=e.code===1?'Location access was denied':'Location unavailable';$('detail').textContent=(e.code===1?'Enable location for this site in your browser settings. ':'')+(location.protocol==='https:'||location.hostname==='localhost'?'':'Location needs the page to be served over https. ')+'Tap the map to try a test position.'},
+    e=>{if(pos&&!pos.test)return;if(!pos)$('miniDist').textContent=e.code===1?'Location off':'No GPS';$('stateText').textContent=e.code===1?'Location access was denied':'Location unavailable';$('detail').textContent=(e.code===1?'Enable location for this site in your browser settings. ':'')+(location.protocol==='https:'||location.hostname==='localhost'?'':'Location needs the page to be served over https. ')+'Tap the map to try a test position.'},
     {enableHighAccuracy:true,maximumAge:5000,timeout:20000});
 }else{$('stateText').textContent='This browser has no geolocation';$('detail').textContent='Tap the map to try a test position.'}
 map.on('click',e=>{if(pos&&!pos.test)return;firstFix=false;setPos([e.latlng.lat,e.latlng.lng],0,true)});
 
 // controls
 // full-screen map: hide header + panel, keep a small distance pill over the map
-const setFull=on=>{document.body.classList.toggle('full',on);try{localStorage.setItem('vlc-full',on?'1':'')}catch(e){}setTimeout(()=>map.invalidateSize(),0)};
+const setFull=on=>{document.body.classList.toggle('full',on);try{localStorage.setItem('vlc-full',on?'1':'0')}catch(e){}setTimeout(()=>map.invalidateSize(),0)};
 $('hide').onclick=()=>setFull(true);
 $('mini').onclick=()=>setFull(false);
-try{if(localStorage.getItem('vlc-full'))setFull(true)}catch(e){}
+// panel hidden by default; remembers if the viewer opened it
+let full=true;try{full=localStorage.getItem('vlc-full')!=='0'}catch(e){}setFull(full);
 const followBtn=$('follow');
 followBtn.onclick=()=>{follow=!follow;followBtn.setAttribute('aria-pressed',follow);followBtn.textContent=follow?'Follow me':'Follow off';if(follow&&pos)map.setView(pos.ll,Math.max(map.getZoom(),16))};
 map.on('dragstart',()=>{if(follow){follow=false;followBtn.setAttribute('aria-pressed',false);followBtn.textContent='Follow off'}});
