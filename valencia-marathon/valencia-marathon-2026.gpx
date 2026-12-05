@@ -1,58 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="Valencia Marathon map" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>Valencia Marathon 2026</name><desc>Official 42K Valencia 2026 course, from the organiser's map (valenciaciudaddelrunning.com)</desc></metadata>
-<wpt lat="39.456559" lon="-0.355723"><name>Start</name><desc>Start</desc><sym>Flag, Green</sym></wpt>
-<wpt lat="39.461303" lon="-0.349284"><name>KM 1</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.458905" lon="-0.338125"><name>KM 2</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.462856" lon="-0.328788"><name>KM 3</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.469286" lon="-0.325474"><name>KM 4</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.475665" lon="-0.330191"><name>KM 5</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.478786" lon="-0.341084"><name>KM 6</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.480914" lon="-0.349467"><name>KM 7</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.474298" lon="-0.347982"><name>KM 8</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.479172" lon="-0.353999"><name>KM 9</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.487381" lon="-0.352752"><name>KM 10</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.493144" lon="-0.359184"><name>KM 11</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.487029" lon="-0.362639"><name>KM 12</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.478656" lon="-0.366665"><name>KM 13</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.47069" lon="-0.362237"><name>KM 14</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.474329" lon="-0.356282"><name>KM 15</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.473373" lon="-0.346734"><name>KM 16</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.47163" lon="-0.33896"><name>KM 17</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.476097" lon="-0.346772"><name>KM 18</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.477765" lon="-0.338715"><name>KM 19</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.474595" lon="-0.327864"><name>KM 20</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.465644" lon="-0.329137"><name>KM 21</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.460969" lon="-0.335898"><name>KM 22</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.464151" lon="-0.346784"><name>KM 23</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.466047" lon="-0.356926"><name>KM 24</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.469194" lon="-0.36137"><name>KM 25</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.476879" lon="-0.367488"><name>KM 26</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.482374" lon="-0.376524"><name>KM 27</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.480956" lon="-0.381487"><name>KM 28</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.477183" lon="-0.371405"><name>KM 29</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.472612" lon="-0.374419"><name>KM 30</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.468595" lon="-0.380804"><name>KM 31</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.474977" lon="-0.388144"><name>KM 32</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.48034" lon="-0.395116"><name>KM 33</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.478088" lon="-0.406191"><name>KM 34</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.469207" lon="-0.405497"><name>KM 35</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.460502" lon="-0.403763"><name>KM 36</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.463544" lon="-0.396585"><name>KM 37</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.466529" lon="-0.38741"><name>KM 38</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.467732" lon="-0.377637"><name>KM 39</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.471816" lon="-0.368548"><name>KM 40</name><desc>Distance marker</desc></wpt>
-<wpt lat="39.465077" lon="-0.361644"><name>KM 41</name><desc>Distance marker</desc></wpt>
+<wpt lat="39.477619" lon="-0.33655"><name>Drink km 5.5</name><desc>Drink station: water and toilets</desc><sym>Drinking Water</sym></wpt>
 <wpt lat="39.491259" lon="-0.355343"><name>Drink km 10</name><desc>Drink station: water and toilets</desc><sym>Drinking Water</sym></wpt>
 <wpt lat="39.472301" lon="-0.357146"><name>Drink km 14.5</name><desc>Drink station: water and toilets</desc><sym>Drinking Water</sym></wpt>
 <wpt lat="39.478302" lon="-0.340816"><name>Drink km 18.7</name><desc>Drink station: water and toilets</desc><sym>Drinking Water</sym></wpt>
 <wpt lat="39.465046" lon="-0.349343"><name>Drink km 23</name><desc>Drink station: water and toilets</desc><sym>Drinking Water</sym></wpt>
 <wpt lat="39.48074" lon="-0.378542"><name>Drink km 28.2</name><desc>Drink station: water and toilets</desc><sym>Drinking Water</sym></wpt>
 <wpt lat="39.479298" lon="-0.397495"><name>Drink km 33.1</name><desc>Drink station: water and toilets</desc><sym>Drinking Water</sym></wpt>
-<wpt lat="39.477619" lon="-0.33655"><name>Drink km 5.5</name><desc>Drink station: water and toilets</desc><sym>Drinking Water</sym></wpt>
 <wpt lat="39.464225" lon="-0.395916"><name>Drink km 37.1</name><desc>Drink station: water and toilets</desc><sym>Drinking Water</sym></wpt>
 <wpt lat="39.469812" lon="-0.364577"><name>Drink km 40.4</name><desc>Drink station: water and toilets</desc><sym>Drinking Water</sym></wpt>
-<wpt lat="39.45704" lon="-0.353519"><name>Finish</name><desc>Finish</desc><sym>Flag, Red</sym></wpt>
 <trk><name>Valencia Marathon 2026</name><type>running</type><trkseg>
 <trkpt lat="39.456559" lon="-0.355723"/>
 <trkpt lat="39.456814" lon="-0.355347"/>
