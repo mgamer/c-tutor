@@ -16,7 +16,15 @@ header h1{font-size:18px;margin:0;line-height:1.1;letter-spacing:-.01em;flex:1}
 header small{display:block;font-weight:400;opacity:.8;font-size:13px}
 #src{font-size:13px;padding:4px 10px;border-radius:999px;background:#ffffff22;white-space:nowrap}
 #src.sketch{background:#ffcc66;color:#3a2500}
+#wrap{flex:1;min-height:0;position:relative;display:flex}
 #map{flex:1;min-height:0}
+#mini{position:absolute;z-index:1000;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 16px;border-radius:999px;border:0;background:var(--bg);color:var(--ink);box-shadow:0 2px 10px #0004;font-weight:600;white-space:nowrap;max-width:calc(100% - 32px)}
+#mini b{font-size:20px;font-variant-numeric:tabular-nums}
+#mini.on b{color:var(--on)}#mini.near b{color:var(--near)}#mini.far b{color:var(--far)}
+#mini span{font-weight:400;color:var(--muted);font-size:14px}
+body.full header,body.full #panel{display:none}
+body:not(.full) #mini{display:none}
+body.full .leaflet-top{top:env(safe-area-inset-top,0px)}
 #panel{border-top:1px solid var(--line);padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:grid;gap:10px;background:var(--bg)}
 .status{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center}
 #dist{font-size:clamp(34px,9vw,48px);font-weight:700;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -44,7 +52,10 @@ body.drag #map{outline:4px dashed var(--route);outline-offset:-8px}
   <h1>Valencia Marathon 2026<small>Sunday 6 December · am I near the course?</small></h1>
   <span id="src">Built-in sketch</span>
 </header>
-<div id="map" role="application" aria-label="Map with marathon course and your location"></div>
+<div id="wrap">
+  <div id="map" role="application" aria-label="Map with marathon course and your location"></div>
+  <button id="mini" aria-label="Show panel"><b id="miniDist">–</b><span>Show panel ▲</span></button>
+</div>
 <section id="panel">
   <div class="status" id="status">
     <div id="dist">–</div>
@@ -54,6 +65,7 @@ body.drag #map{outline:4px dashed var(--route);outline-offset:-8px}
   <div class="btns">
     <button class="primary" id="follow" aria-pressed="true">Follow me</button>
     <button id="fit">Whole course</button>
+    <button id="hide">Full-screen map ▼</button>
     <label class="file">Load GPX / KML / GeoJSON<input type="file" id="file" accept=".gpx,.kml,.geojson,.json,application/gpx+xml,application/vnd.google-earth.kml+xml,application/geo+json"></label>
     <button id="reset" hidden>Use built-in sketch</button>
   </div>
@@ -131,7 +143,7 @@ function update(){
   if(n.d<=Math.max(30,a)){cls='on';txt='You’re on the course'}
   else if(n.d<=300){cls='near';txt='Close to the course'}
   else{cls='far';txt='Away from the course'}
-  st.className='status '+cls;$('stateText').textContent=txt;
+  st.className='status '+cls;$('mini').className=cls;$('miniDist').textContent=fmt(n.d);$('stateText').textContent=txt;
   const walk=Math.max(1,Math.round(n.d/80));
   $('detail').textContent=(cls==='on'?`Around km ${n.km.toFixed(1)} of the course.`:`Nearest point: km ${n.km.toFixed(1)}, head ${compass(n.x,n.y)} (≈${walk} min walk, straight line).`)+(pos.test?' Test position.':` GPS ±${Math.round(a)} m.`)+(route.official?'':' Sketch route: distances are rough.');
   if(link)link.setLatLngs([pos.ll,n.pt]);else link=L.polyline([pos.ll,n.pt],{color:'#1a73e8',weight:3,dashArray:'6 8'}).addTo(map);
@@ -161,6 +173,11 @@ if('geolocation' in navigator){
 map.on('click',e=>{if(pos&&!pos.test)return;firstFix=false;setPos([e.latlng.lat,e.latlng.lng],0,true)});
 
 // controls
+// full-screen map: hide header + panel, keep a small distance pill over the map
+const setFull=on=>{document.body.classList.toggle('full',on);try{localStorage.setItem('vlc-full',on?'1':'')}catch(e){}setTimeout(()=>map.invalidateSize(),0)};
+$('hide').onclick=()=>setFull(true);
+$('mini').onclick=()=>setFull(false);
+try{if(localStorage.getItem('vlc-full'))setFull(true)}catch(e){}
 const followBtn=$('follow');
 followBtn.onclick=()=>{follow=!follow;followBtn.setAttribute('aria-pressed',follow);followBtn.textContent=follow?'Follow me':'Follow off';if(follow&&pos)map.setView(pos.ll,Math.max(map.getZoom(),16))};
 map.on('dragstart',()=>{if(follow){follow=false;followBtn.setAttribute('aria-pressed',false);followBtn.textContent='Follow off'}});
