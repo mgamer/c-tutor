@@ -113,6 +113,9 @@ map.on('rotate',syncNorth);syncNorth();
   el.addEventListener('touchend',e=>{if(e.touches.length<2)g=null},{passive:true});
   el.addEventListener('touchcancel',()=>{g=null},{passive:true});
 }
+// leaflet-rotate misplaces the SVG overlay (course line, dots, circles) while a rotated map is
+// pinch-zoomed or rotated; re-project and redraw it on every step so it stays glued to the tiles.
+map.on('zoom rotate',()=>{const r=map._renderer;if(r&&r._map&&map.getBearing())r._reset()});
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
 
 const R=6371008.8,rad=Math.PI/180;
